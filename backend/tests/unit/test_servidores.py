@@ -72,3 +72,38 @@ def test_consulta_com_filtros_combinados(client, mock_db):
     assert "ANA SILVA" in parametros
     assert "PROFESSORA" in parametros
     assert "RS" in parametros
+
+
+def test_consulta_similar_todos_os_campos(client, mock_db):
+    # realiza uma busca por similaridade com nome, cargo, órgão e UF
+    resposta = client.get(
+        "/api/servidores",
+        query_string={
+            "nome": "%ana%",
+            "cargo": "%prof%",
+            "orgao": "%univ%",
+            "uf": "rs",
+            "similar": "true"
+        }
+    )
+
+    assert resposta.status_code == 200
+
+    # recupera a consulta SQL e seus parâmetros
+    argumentos = mock_db.execute.call_args.args
+    query = argumentos[0]
+    parametros = argumentos[1]
+
+    # verifica se nome, cargo e órgão usam a busca por padrão, sem acentos e sem diferenciar maiúsculas
+    assert "nome ILIKE unaccent(%s)" in query
+    assert "cargo ILIKE unaccent(%s)" in query
+    assert "orgao ILIKE unaccent(%s)" in query
+
+    # verifica se a UF continua sendo comparada de forma exata
+    assert "uf = %s" in query
+
+    # verifica se os padrões foram enviados como parâmetros, sem alteração
+    assert "%ana%" in parametros
+    assert "%prof%" in parametros
+    assert "%univ%" in parametros
+    assert "RS" in parametros

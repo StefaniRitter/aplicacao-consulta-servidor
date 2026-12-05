@@ -101,11 +101,14 @@ def test_busca_similaridade_com_banco_real(client):
     trecho = nome[:3]
 
     # pesquisa nomes que contenham o trecho selecionado
+    # similar=true troca a comparação exata (=) pela busca por padrão (ILIKE)
     # os símbolos de porcentagem permitem buscar caracteres antes e depois
+    # o trecho vai em minúsculas para verificar que a busca ignora maiúsculas e minúsculas
     resposta = client.get(
         "/api/servidores",
         query_string={
-            "similar": f"%{trecho}%",
+            "nome": f"%{trecho.lower()}%",
+            "similar": "true",
             "limit": 5
         }
     )
@@ -121,6 +124,66 @@ def test_busca_similaridade_com_banco_real(client):
     # casefold permite comparar os textos sem diferenciar maiúsculas e minúsculas
     for servidor in dados:
         assert trecho.casefold() in servidor["nome"].casefold()
+
+
+def test_busca_similaridade_cargo_com_banco_real(client):
+    # obtém um cargo existente no banco
+    resposta_inicial = client.get("/api/servidores?limit=5")
+
+    assert resposta_inicial.status_code == 200
+
+    registros = resposta_inicial.get_json()["data"]
+
+    # seleciona o primeiro cargo preenchido entre os registros encontrados
+    cargo = next(
+        (servidor["cargo"] for servidor in registros if servidor["cargo"]),
+        None
+    )
+    assert cargo is not None
+
+    # seleciona a primeira palavra do cargo (por exemplo, "PROFESSOR" em "PROFESSOR DO MAGISTERIO")
+    trecho = cargo.split()[0]
+
+    # pesquisa cargos que contenham a palavra selecionada
+    resposta = client.get(
+        "/api/servidores",
+        query_string={
+            "cargo": f"%{trecho}%",
+            "similar": "true",
+            "limit": 5
+        }
+    )
+
+    assert resposta.status_code == 200
+
+    dados = resposta.get_json()["data"]
+
+    # verifica se a pesquisa encontrou pelo menos um registro
+    assert len(dados) > 0
+
+    # verifica se todos os cargos tem a palavra pesquisada
+    for servidor in dados:
+        assert trecho.casefold() in servidor["cargo"].casefold()
+
+
+def test_porcentagem_sem_similar_e_literal(client):
+    # sem similar=true, a comparação é exata e o % não funciona como curinga
+    # por isso, nenhum nome do banco é exatamente igual a "%SILVA%"
+    resposta = client.get(
+        "/api/servidores",
+        query_string={
+            "nome": "%SILVA%",
+            "limit": 5
+        }
+    )
+
+    assert resposta.status_code == 200
+
+    resultado = resposta.get_json()
+
+    # verifica se a consulta não retornou registros
+    assert resultado["data"] == []
+    assert resultado["total"] == 0
 
 
 def test_consulta_sem_resultados(client):
