@@ -18,19 +18,19 @@ CREATE TABLE IF NOT EXISTS aposentados (
     matricula_servidor TEXT,
     nome_orgao TEXT,
     sigla_orgao TEXT,
-    codigo_orgao_superior TEXT,
+    codigo_orgao_vinculacao TEXT,
     cargo TEXT,
     classe TEXT,
     padrao TEXT,
     referencia TEXT,
     nivel TEXT,
     tipo_aposentadoria TEXT,
-    fundamentacao_inatividade TEXT,
-    nome_diploma_legal TEXT,
-    data_publicacao_diploma_legal DATE,
+    fundamentacao_aposentadoria TEXT,
+    portaria_aposentadoria TEXT,
+    data_inatividade DATE,
     ocorrencia_ingresso_servico_publico TEXT,
     data_ingresso_servico_publico DATE,
-    valor_rendimento_liquido DOUBLE PRECISION
+    valor_aposentadoria DOUBLE PRECISION
 );
 
 
@@ -44,7 +44,7 @@ orgao_atuacao AS orgao, valor_remuneracao AS remuneracao, 'cargos'::TEXT AS font
 FROM cargos
 UNION ALL
 SELECT nome, cpf, cargo, NULL::TEXT AS uf, nome_orgao AS orgao,
-valor_rendimento_liquido AS remuneracao, 'aposentados'::TEXT AS fonte
+valor_aposentadoria AS remuneracao, 'aposentados'::TEXT AS fonte
 FROM aposentados;
 
 

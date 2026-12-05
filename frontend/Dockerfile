@@ -29,9 +29,14 @@ RUN flutter pub get
 # 6. Copia todo o código-fonte da aplicação
 COPY . .
 
-# 7. Compila para Web com a URL da API 
+# 7. Compila para Web com a URL da API e o tempo máximo de espera das buscas
+#    No Render, as variáveis de ambiente do serviço chegam aqui automaticamente como ARG.
+#    90 s cobre o ~1 minuto que o plano gratuito do Render leva para "acordar" o backend.
 ARG API_BASE_URL=http://localhost:3000
-RUN flutter build web --release --dart-define=API_BASE_URL=${API_BASE_URL}
+ARG API_TIMEOUT_SEGUNDOS=90
+RUN flutter build web --release \
+    --dart-define=API_BASE_URL=${API_BASE_URL} \
+    --dart-define=API_TIMEOUT_SEGUNDOS=${API_TIMEOUT_SEGUNDOS}
 
 # Servidor Nginx de Produção ( Otimização para a versão web compilada do Flutter )
 FROM nginx:alpine

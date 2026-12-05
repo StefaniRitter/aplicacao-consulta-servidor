@@ -1,7 +1,13 @@
 import pandas as pd
+from pathlib import Path
 
-arquivo_cargos = "../db/raw_data/CARREIRA_082026.txt"
-arquivo_aposentados = "../db/raw_data/APOSENTADOS_082026.csv"
+# caminhos relativos à pasta deste script, para funcionar rodando de qualquer pasta
+pasta_db = Path(__file__).resolve().parent
+pasta_raw = pasta_db / "raw_data"
+pasta_clean = pasta_db / "clean_data"
+
+arquivo_cargos = pasta_raw / "CARREIRA_082026.txt"
+arquivo_aposentados = pasta_raw / "APOSENTADOS_052026_FULL.csv"
 
 # tipos
 tipos_cargos = {
@@ -11,15 +17,12 @@ tipos_cargos = {
 }
 
 tipos_aposentados = {
-    "Nome": "Texto", "CPF": "Texto", "Matrícula do Servidor": "Texto", "Nome do órgão": "Texto", "Sigla do órgão": "Texto",
-    "Código do órgão superior": "Texto", "Cargo": "Texto", "Classe": "Texto", "Padrão": "Texto", "Referência": "Texto",
-    "Nível": "Texto", "Tipo de Aposentadoria": "Texto", "Fundamentação da inatividade": "Texto", "Nome Diploma Legal": "Texto", 
-    "Data publicação do Diploma Legal": "Data", "Ocorrência de ingresso no serviço público": "Texto", 
-    "Data de ocorrência de ingresso no serviço público": "Data", "Valor do Rendimento Líquido": "Double"
+    "Nome": "Texto", "CPF": "Texto", "Matricula": "Texto", "Orgao": "Texto", "Sigla Orgao": "Texto",
+    "Orgao vinculacao": "Texto", "Cargo emprego": "Texto", "Classe": "Texto", "Padrao": "Texto", "Referencia": "Texto",
+    "Nivel": "Texto", "Tipo aposentadoria": "Texto", "Fund legal aposentadoria": "Texto", "Portaria aposentadoria": "Texto",
+    "Dt ocorrencia inatividade": "Data", "Nome ocorrencia": "Texto", "Dt ingresso servico publico": "Data",
+    "Valor aposentadoria": "Double"
 }
-
-# adiciona nome das colunas no df aposentados
-colunas_aposentados = list(tipos_aposentados.keys())
 
 # mapeamento para o banco
 mapeamento_cargos = {
@@ -36,22 +39,22 @@ mapeamento_cargos = {
 mapeamento_aposentados = {
     "Nome": "nome",
     "CPF": "cpf",
-    "Matrícula do Servidor": "matricula_servidor",
-    "Nome do órgão": "nome_orgao",
-    "Sigla do órgão": "sigla_orgao",
-    "Código do órgão superior": "codigo_orgao_superior",
-    "Cargo": "cargo",
+    "Matricula": "matricula_servidor",
+    "Orgao": "nome_orgao",
+    "Sigla Orgao": "sigla_orgao",
+    "Orgao vinculacao": "codigo_orgao_vinculacao",
+    "Cargo emprego": "cargo",
     "Classe": "classe",
-    "Padrão": "padrao",
-    "Referência": "referencia",
-    "Nível": "nivel",
-    "Tipo de Aposentadoria": "tipo_aposentadoria",
-    "Fundamentação da inatividade": "fundamentacao_inatividade",
-    "Nome Diploma Legal": "nome_diploma_legal",
-    "Data publicação do Diploma Legal": "data_publicacao_diploma_legal",
-    "Ocorrência de ingresso no serviço público": "ocorrencia_ingresso_servico_publico",
-    "Data de ocorrência de ingresso no serviço público": "data_ingresso_servico_publico",
-    "Valor do Rendimento Líquido": "valor_rendimento_liquido",
+    "Padrao": "padrao",
+    "Referencia": "referencia",
+    "Nivel": "nivel",
+    "Tipo aposentadoria": "tipo_aposentadoria",
+    "Fund legal aposentadoria": "fundamentacao_aposentadoria",
+    "Portaria aposentadoria": "portaria_aposentadoria",
+    "Dt ocorrencia inatividade": "data_inatividade",
+    "Nome ocorrencia": "ocorrencia_ingresso_servico_publico",
+    "Dt ingresso servico publico": "data_ingresso_servico_publico",
+    "Valor aposentadoria": "valor_aposentadoria",
 }
 
 
@@ -63,12 +66,20 @@ def limpar_textos(df):
     df = df.replace(["", "NULL", "null", "N/A", "N/D"], pd.NA)
     return df
 
-def ler_arquivo(caminho, skiprows=0, sem_cabecalho=False, colunas=None):
-    
-    df = pd.read_csv(
-        caminho, sep=";", encoding="cp1252", skiprows=skiprows, dtype="string", header=None if sem_cabecalho else "infer", 
-        names=colunas if sem_cabecalho else None, skipinitialspace=True, low_memory=False
+def ler_arquivo(caminho, skiprows=0, sem_cabecalho=False, colunas=None, corrigir_linha=None):
+
+    opcoes = dict(
+        sep=";", encoding="cp1252", skiprows=skiprows, dtype="string", header=None if sem_cabecalho else "infer",
+        names=colunas if sem_cabecalho else None, skipinitialspace=True
     )
+
+    if corrigir_linha:
+        # só o engine "python" aceita uma função para consertar linhas com campos a mais
+        opcoes.update(engine="python", on_bad_lines=corrigir_linha)
+    else:
+        opcoes.update(low_memory=False)
+
+    df = pd.read_csv(caminho, **opcoes)
 
     df.columns = df.columns.str.strip()
     df = limpar_textos(df)
@@ -142,9 +153,33 @@ def remover_totais(df):
     df = df[linhas_servidores]
     return df
 
+
+def juntar_portaria(campos):
+    # Algumas portarias têm ";" no próprio texto (ex.: "PORT 874 DE 18/04/07; DOU 76 DE 20/04/07"),
+    # o que deixa a linha com campos a mais. Os campos antes da portaria e os 4 depois dela
+    # ficam sempre no lugar certo, então o excesso é juntado de volta na portaria.
+    colunas = list(tipos_aposentados)
+    inicio = colunas.index("Portaria aposentadoria")
+    excesso = len(campos) - len(colunas)
+    fim = inicio + 1 + excesso
+    return campos[:inicio] + [";".join(campos[inicio:fim])] + campos[fim:]
+
+
+def corrigir_simbolos(df):
+    # No arquivo de aposentados, "º" e "§" quase sempre vêm gravados com bytes errados e
+    # aparecem como "Ì" e "Ý" (ex.: "CF 40 Ý1Ì" em vez de "CF 40 §1º"). Esses dois casos são
+    # mais de 99% dos caracteres especiais do arquivo, e só aparecem nos textos legais
+    # (fundamentação, portaria e ocorrência). O restante mistura codificações diferentes
+    # e fica como está; nome, cargo e órgão não têm caracteres especiais.
+    df = df.copy()
+    for coluna in df.select_dtypes(include=["string"]).columns:
+        df[coluna] = df[coluna].str.replace("Ì", "º", regex=False).str.replace("Ý", "§", regex=False)
+    return df
+
+
 # log dos resultados
 def log_dataframe(nome, df):
-    with open("./clean_data/log.txt", "a", encoding="utf-8") as f:
+    with open(pasta_clean / "log.txt", "a", encoding="utf-8") as f:
         f.write(f"\n{'=' * 50}\n")
         f.write(f"{nome}\n")
         f.write(f"{'=' * 50}\n")
@@ -158,25 +193,26 @@ def log_dataframe(nome, df):
         f.write("\nValores ausentes:\n")
         f.write(f"\n{df.isna().sum().to_string()}\n")
 
-# processamento 
-cargos = ler_arquivo(arquivo_cargos,skiprows=1)
-cargos = remover_totais(cargos)
-cargos = converter_tipos(cargos, tipos_cargos)
+# processamento
+# cargos: só é refeito se o arquivo bruto estiver em raw_data; senão, o cargos_limpos.csv atual é mantido
+if arquivo_cargos.is_file():
+    cargos = ler_arquivo(arquivo_cargos, skiprows=1)
+    cargos = remover_totais(cargos)
+    cargos = converter_tipos(cargos, tipos_cargos)
+    log_dataframe(f"CARGOS ({arquivo_cargos.name})", cargos)
 
-aposentados = ler_arquivo(arquivo_aposentados, sem_cabecalho=True, colunas=colunas_aposentados)
+    cargos = cargos.rename(columns=mapeamento_cargos)
+    cargos.to_csv(pasta_clean / "cargos_limpos.csv", index=False, encoding="utf-8")
+else:
+    print(f"{arquivo_cargos.name} não encontrado em raw_data: mantendo o cargos_limpos.csv existente.")
+
+aposentados = ler_arquivo(arquivo_aposentados, corrigir_linha=juntar_portaria)
 aposentados = remover_totais(aposentados)
 aposentados = converter_tipos(aposentados, tipos_aposentados)
+aposentados = corrigir_simbolos(aposentados)
+log_dataframe(f"APOSENTADOS ({arquivo_aposentados.name})", aposentados)
 
-# log
-log_dataframe("CARGOS", cargos)
-log_dataframe("APOSENTADOS", aposentados)
-
-# padronização dos nomes das colunas
-cargos = cargos.rename(columns=mapeamento_cargos)
 aposentados = aposentados.rename(columns=mapeamento_aposentados)
+aposentados.to_csv(pasta_clean / "aposentados_limpos.csv", index=False, encoding="utf-8")
 
-# exportar os arquivos
-cargos.to_csv("./clean_data/cargos_limpos.csv", index=False, encoding="utf-8")
-aposentados.to_csv("./clean_data/aposentados_limpos.csv", index=False, encoding="utf-8")
-
-print("Arquivos salvos em clean_data/")
+print(f"Arquivos salvos em {pasta_clean}")

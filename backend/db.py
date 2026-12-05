@@ -8,10 +8,5 @@ load_dotenv(env_path)
 
 def get_connection():
     return psycopg.connect(
-        host= os.getenv("DB_HOST", "localhost"),
-        port= os.getenv("DB_PORT", "5432") ,
-        dbname= os.getenv("DB_NAME"),
-        user= os.getenv("DB_USER"),
-        password= os.getenv("DB_PASSWORD"),
-        connect_timeout=5,
+        os.environ["DB_URL"], connect_timeout=10
     )

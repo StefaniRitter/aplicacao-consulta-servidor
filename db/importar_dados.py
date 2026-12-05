@@ -4,9 +4,11 @@ import psycopg
 from dotenv import load_dotenv
 from pathlib import Path
 
-load_dotenv("../.env")
+# caminhos relativos à pasta deste script, para funcionar rodando de qualquer pasta
+pasta_db = Path(__file__).resolve().parent
+load_dotenv(pasta_db.parent / ".env")
 
-dir_dados = Path("./clean_data")
+dir_dados = pasta_db / "clean_data"
 path_cargos = dir_dados/"cargos_limpos.csv"
 path_aposentados = dir_dados/"aposentados_limpos.csv"
 
@@ -16,11 +18,11 @@ colunas = {
     "cargos": ["nome", "cpf", "codigo_carreira", "descricao_cargo_emprego", "uf_upag", 
                "orgao_atuacao", "mes_referencia", "valor_remuneracao",
     ],
-    "aposentados": ["nome", "cpf", "matricula_servidor", "nome_orgao", "sigla_orgao", 
-                    "codigo_orgao_superior", "cargo", "classe", "padrao", "referencia", 
-                    "nivel", "tipo_aposentadoria", "fundamentacao_inatividade", "nome_diploma_legal", 
-                    "data_publicacao_diploma_legal", "ocorrencia_ingresso_servico_publico", 
-                    "data_ingresso_servico_publico","valor_rendimento_liquido",
+    "aposentados": ["nome", "cpf", "matricula_servidor", "nome_orgao", "sigla_orgao",
+                    "codigo_orgao_vinculacao", "cargo", "classe", "padrao", "referencia",
+                    "nivel", "tipo_aposentadoria", "fundamentacao_aposentadoria", "portaria_aposentadoria",
+                    "data_inatividade", "ocorrencia_ingresso_servico_publico",
+                    "data_ingresso_servico_publico", "valor_aposentadoria",
     ],
 }
 
@@ -28,15 +30,8 @@ for arquivo in arquivos.values():
     if not arquivo.is_file():
         raise FileNotFoundError(f"Arquivo não encontrado: {arquivo}")
 
-config = {
-    "host": os.getenv("DB_HOST", "localhost"),
-    "port": os.getenv("DB_PORT", "5433"),
-    "dbname": os.getenv("DB_NAME"),
-    "user": os.getenv("DB_USER"),
-    "password": os.environ["DB_PASSWORD"],
-}
-
-with psycopg.connect(**config) as conexao:
+db_url= os.getenv("DB_URL")
+with psycopg.connect(db_url) as conexao:
     with conexao.cursor() as cursor:
         cursor.execute(
             """
