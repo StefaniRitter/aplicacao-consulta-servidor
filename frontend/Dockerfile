@@ -16,6 +16,11 @@ RUN git clone --depth 1 -b stable https://github.com/flutter/flutter.git /flutte
 # 3. Adiciona o Flutter e o Dart ao PATH do Linux
 ENV PATH="/flutter/bin:${PATH}"
 
+# Faz o tar extrair os pacotes do Flutter sem tentar manter o dono original dos arquivos.
+# Rodando como root, o tar tenta repassar esse dono, e o build do Render não permite
+# (erro "Cannot change ownership to uid ...: Invalid argument" no flutter precache).
+ENV TAR_OPTIONS=--no-same-owner
+
 # 4. Configuração de segurança do Git e pré-carregamento dos binários da Web
 RUN git config --global --add safe.directory /flutter \
     && flutter precache --web
