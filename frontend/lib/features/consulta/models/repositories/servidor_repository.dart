@@ -33,6 +33,10 @@ class ServidorRepository {
     if (filtros.orgao?.isNotEmpty ?? false) {
       queryParams['orgao'] = preparar(filtros.orgao!);
     }
+    // A UF é sempre comparada de forma exata, por isso não passa pelo preparar()
+    if (filtros.uf?.isNotEmpty ?? false) {
+      queryParams['uf'] = filtros.uf!.toUpperCase().trim();
+    }
     if (filtros.buscaSimilar) {
       queryParams['similar'] = 'true';
     }
