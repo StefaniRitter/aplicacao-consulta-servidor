@@ -30,7 +30,7 @@ for arquivo in arquivos.values():
     if not arquivo.is_file():
         raise FileNotFoundError(f"Arquivo não encontrado: {arquivo}")
 
-db_url= os.getenv("DB_URL")
+db_url = os.environ["DATABASE_URL"]
 with psycopg.connect(db_url) as conexao:
     with conexao.cursor() as cursor:
         cursor.execute(
