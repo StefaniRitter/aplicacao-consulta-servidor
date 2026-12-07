@@ -3,17 +3,6 @@
 Aplicação Full Stack desenvolvida para consulta de servidores públicos ativos e aposentados
 por nome, cargo, UF e órgão, com busca exata ou por similaridade.
 
-## Aplicação publicada
-
-A aplicação está publicada no **Render**, com o banco de dados PostgreSQL hospedado no **Neon**.
-
-| Serviço  | Endereço                       |
-| -------- | ------------------------------ |
-| Frontend | `<URL do frontend no Render>`  |
-| API      | `<URL do backend no Render>`   |
-
-No plano gratuito do Render, os serviços "dormem" após 15 minutos sem acesso. A primeira requisição depois disso pode levar cerca de 1 minuto para ser respondida.
-
 ## Arquitetura
 
 ```
